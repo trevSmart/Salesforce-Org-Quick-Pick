@@ -548,8 +548,18 @@ function switchToOrg(alias: string, statusBarItem: vscode.StatusBarItem, openOrg
     // Update sfdx config file (for backward compatibility)
     updateSfdxConfig(username);
 
-    // Use Salesforce CLI to set default org
-    exec(`sf config set target-org "${alias}"`, (error: any, stdout: any, stderr: any) => {
+    // Use Salesforce CLI to set default org. The extension host can start with
+    // cwd "/" (GUI launch on macOS), where `sf config set` without --global
+    // fails because there is no DX project. Run it from the workspace root when
+    // one is open, and fall back to a global setting otherwise.
+    const workspaceFolders = vscode.workspace.workspaceFolders;
+    const workspaceRoot = workspaceFolders && workspaceFolders.length > 0
+      ? workspaceFolders[0].uri.fsPath
+      : undefined;
+    const setTargetOrgCommand = workspaceRoot
+      ? `sf config set target-org "${alias}"`
+      : `sf config set target-org "${alias}" --global`;
+    exec(setTargetOrgCommand, { cwd: workspaceRoot ?? os.homedir() }, (error: any, stdout: any, stderr: any) => {
       // Always reset the warning state when the command completes
       statusBarItem.backgroundColor = undefined;
       statusBarItem.text = statusBarItem.text.replace('$(loading~spin)', '$(cloud)');
